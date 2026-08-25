@@ -1,0 +1,204 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# AeroTwin-AI — Phase 2 Simulation Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# All Phase 2 parameters are configurable here.
+# Do not hardcode values throughout the code — reference this config.
+
+# ── Engine Variation ─────────────────────────────────────────────────────────
+# Per-engine persistent individual differences (multiplier ranges)
+engine_variation:
+  vibration_baseline_factor: [0.85, 1.15]
+  oil_pressure_baseline_factor: [0.92, 1.08]
+  thermal_response_factor: [0.90, 1.10]
+  fuel_efficiency_factor: [0.95, 1.05]
+  rpm_response_factor: [0.97, 1.03]
+  degradation_sensitivity: [0.85, 1.15]
+
+# ── Fault Configuration ─────────────────────────────────────────────────────
+faults:
+  overheating:
+    severity_range: [0.2, 1.0]
+    onset_duration_range: [30.0, 120.0]
+    degradation_rate: 0.0001          # per-second base rate
+    degradation_scale: 0.8            # maps severity → degradation_index
+    cht_multiplier_max: 0.25
+    cht_offset_max: 15.0
+    egt_multiplier_max: 0.15
+    egt_offset_max: 30.0
+    oil_temp_multiplier_max: 0.10
+    oil_temp_offset_max: 8.0
+    efficiency_loss_max: 0.15
+
+  oil_pressure_loss:
+    severity_range: [0.2, 1.0]
+    onset_duration_range: [30.0, 120.0]
+    degradation_rate: 0.00008
+    degradation_scale: 0.7
+    oil_pressure_multiplier_max: 0.60
+    oil_pressure_offset_max: -0.5
+    oil_temp_multiplier_max: 0.20
+    oil_temp_offset_max: 12.0
+    vibration_multiplier_max: 0.40
+    vibration_offset_max: 1.5
+    efficiency_loss_max: 0.10
+
+  misfire:
+    severity_range: [0.2, 1.0]
+    onset_duration_range: [20.0, 90.0]
+    degradation_rate: 0.00006
+    degradation_scale: 0.5
+    rpm_drop_max: 0.05
+    rpm_noise_max: 80.0
+    egt_noise_max: 40.0
+    vibration_multiplier_max: 0.50
+    vibration_offset_max: 1.0
+    fuel_waste_max: 0.20
+    efficiency_loss_max: 0.20
+    # Temporal misfire behavior
+    misfire_probability_at_max: 0.3   # probability per timestep at max severity
+
+  bearing_degradation:
+    severity_range: [0.2, 1.0]
+    onset_duration_range: [60.0, 300.0]
+    degradation_rate: 0.00012
+    degradation_scale: 0.9
+    vibration_multiplier_max: 1.0
+    vibration_offset_max: 3.0
+    oil_temp_multiplier_max: 0.15
+    oil_temp_offset_max: 10.0
+    rpm_noise_max: 40.0
+    efficiency_loss_max: 0.12
+
+# ── Degradation Configuration ───────────────────────────────────────────────
+degradation:
+  # Degradation curve type: "exponential", "linear", "scurve"
+  curve_type: "exponential"
+  # Category boundaries (degradation_index thresholds)
+  categories:
+    healthy: [0.00, 0.15]
+    early: [0.15, 0.35]
+    moderate: [0.35, 0.60]
+    severe: [0.60, 0.85]
+    critical: [0.85, 1.00]
+  # Failure threshold
+  failure_threshold: 1.0
+
+# ── Sensor Fault Configuration ──────────────────────────────────────────────
+sensor_faults:
+  # Overall probability that a trajectory gets a sensor fault
+  occurrence_rate: 0.15
+  types:
+    stuck:
+      severity_range: [0.3, 1.0]
+      applicable_sensors: [cht, egt, oil_pressure, oil_temperature, rpm]
+    drift:
+      severity_range: [0.2, 0.8]
+      drift_rate_range: [0.01, 0.05]   # units per second
+      applicable_sensors: [cht, egt, oil_temperature, oil_pressure]
+    bias:
+      severity_range: [0.2, 0.8]
+      bias_magnitude_range: [5.0, 30.0]  # in sensor units
+      applicable_sensors: [cht, egt, oil_temperature, rpm, oil_pressure]
+    noise_spike:
+      severity_range: [0.3, 1.0]
+      spike_probability: 0.02          # per timestep
+      spike_magnitude_range: [3.0, 10.0]  # multiplier of noise_std
+      applicable_sensors: [rpm, cht, egt, vibration, oil_pressure]
+    dropout:
+      severity_range: [0.3, 1.0]
+      dropout_probability_range: [0.01, 0.10]  # per timestep
+      applicable_sensors: [rpm, cht, egt, oil_pressure, oil_temperature, fuel_flow, vibration]
+    intermittent:
+      severity_range: [0.3, 1.0]
+      duty_cycle_range: [0.3, 0.8]     # fraction of time sensor is faulty
+      cycle_period_range: [10.0, 60.0]  # seconds per on/off cycle
+      applicable_sensors: [cht, egt, oil_pressure, oil_temperature, rpm]
+
+# ── Environment Variation ────────────────────────────────────────────────────
+environment:
+  ambient_temp_offset_range: [-15.0, 20.0]   # deviation from ISA (°C)
+  altitude_profiles:
+    low_cruise: { cruise_alt: 1500, climb_alt: 1500 }
+    mid_cruise: { cruise_alt: 3000, climb_alt: 3000 }
+    high_cruise: { cruise_alt: 4500, climb_alt: 4500 }
+  wind_speed_range: [0.0, 15.0]               # m/s (affects airspeed wandering)
+
+# ── Mission Variation ────────────────────────────────────────────────────────
+mission:
+  duration_scale_range: [0.7, 1.5]            # scale factor for total mission duration
+  phase_duration_jitter: 0.2                  # ±20% phase duration jitter
+  profiles:
+    - name: "standard_surveillance"
+      weight: 0.4
+    - name: "extended_loiter"
+      weight: 0.2
+      phase_overrides:
+        loiter_duration_scale: 2.0
+    - name: "high_altitude"
+      weight: 0.2
+      phase_overrides:
+        cruise_altitude: 4500
+    - name: "short_recon"
+      weight: 0.2
+      phase_overrides:
+        cruise_duration_scale: 0.5
+        loiter_duration_scale: 0.5
+
+# ── Dataset Generation ───────────────────────────────────────────────────────
+dataset:
+  # Fault distribution (fractions, must sum to <= 1.0)
+  healthy_ratio: 0.35
+  fault_ratios:
+    overheating: 0.12
+    oil_pressure_loss: 0.12
+    misfire: 0.10
+    bearing_degradation: 0.13
+  compound_fault_ratio: 0.08
+  sensor_fault_only_ratio: 0.10
+  # When to inject faults (fraction of mission progress)
+  fault_injection_range: [0.15, 0.50]
+  # Sampling
+  sim_hz: 10.0
+  output_hz: 1.0
+
+# ── Compound Fault Combinations ─────────────────────────────────────────────
+compound_faults:
+  - engine_fault: bearing_degradation
+    sensor_fault: { type: drift, sensor: cht }
+  - engine_fault: bearing_degradation
+    sensor_fault: { type: bias, sensor: oil_temperature }
+  - engine_fault: overheating
+    sensor_fault: { type: bias, sensor: oil_temperature }
+  - engine_fault: oil_pressure_loss
+    sensor_fault: { type: stuck, sensor: oil_pressure }
+  - engine_fault: misfire
+    sensor_fault: { type: noise_spike, sensor: rpm }
+
+# ── Feature Engineering ──────────────────────────────────────────────────────
+features:
+  rolling_windows: [10, 30, 60]          # seconds
+  rate_of_change_window: 5               # seconds for derivative estimation
+  baseline_reference_window: 120         # seconds for healthy baseline estimation
+  sensors_for_features:
+    - rpm
+    - cht
+    - egt
+    - oil_pressure
+    - oil_temperature
+    - fuel_flow
+    - vibration
+
+# ── Failure Thresholds ───────────────────────────────────────────────────────
+failure_thresholds:
+  degradation_index: 1.0
+  max_cht: 200.0
+  min_oil_pressure: 0.3
+  max_vibration: 15.0
+  max_oil_temperature: 160.0
+
+# ── Train/Validation/Test Split ──────────────────────────────────────────────
+data_split:
+  train_ratio: 0.70
+  validation_ratio: 0.15
+  test_ratio: 0.15
+  split_by: "engine_id"                  # Split by engine, not trajectory
